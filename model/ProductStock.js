@@ -18,5 +18,7 @@ const productStockSchema = new Schema({
   quantity: { type: Number, required: true },
 });
 
+productStockSchema.index({ productId: 1, size: 1, color: 1 }, { unique: true });
+
 const ProductStock = mongoose.model("ProductStock", productStockSchema);
 module.exports = ProductStock;

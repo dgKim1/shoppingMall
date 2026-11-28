@@ -18,25 +18,33 @@ productService.createProduct = async (data) => {
   }
 
   const product = new Product({ sku, name, image, price, description, categoryMain, categorySub, color, status, isDeleted });
-  await product.save();
 
-  if (Array.isArray(stocks) && stocks.length > 0) {
-    const stockDocs = stocks.map((stock) => {
-      const normalizedSize = normalizeSize(stock.size);
-      if (!isSizeAllowed(categoryMain, normalizedSize)) {
-        throw new Error("invalid size for category");
-      }
-      const stockColor = stock.color || (Array.isArray(color) && color.length === 1 ? color[0] : null);
-      if (!stockColor) {
-        throw new Error("color is required for stock");
-      }
-      return {
-        productId: product._id,
-        size: normalizedSize,
-        color: stockColor,
-        quantity: Math.max(parseInt(stock.quantity, 10) || 0, 0),
-      };
-    });
+  // 상품만 저장되는 일이 없도록 재고 옵션을 먼저 검증한다.
+  const optionKeys = new Set();
+  const stockDocs = (Array.isArray(stocks) ? stocks : []).map((stock) => {
+    const normalizedSize = normalizeSize(stock.size);
+    if (!isSizeAllowed(categoryMain, normalizedSize)) {
+      throw new Error("invalid size for category");
+    }
+    const stockColor = stock.color || (Array.isArray(color) && color.length === 1 ? color[0] : null);
+    if (!stockColor) {
+      throw new Error("color is required for stock");
+    }
+    const optionKey = `${normalizedSize}:${stockColor}`;
+    if (optionKeys.has(optionKey)) {
+      throw new Error("duplicate stock option");
+    }
+    optionKeys.add(optionKey);
+    return {
+      productId: product._id,
+      size: normalizedSize,
+      color: stockColor,
+      quantity: Math.max(parseInt(stock.quantity, 10) || 0, 0),
+    };
+  });
+
+  await product.save();
+  if (stockDocs.length > 0) {
     await ProductStock.insertMany(stockDocs);
   }
 };

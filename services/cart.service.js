@@ -17,6 +17,9 @@ cartService.addToCart = async (userId, productId, size, color, quantity = 1) => 
   if (!productId || !size || !color) {
     throw new Error("productId, size, and color are required");
   }
+  if (typeof color !== "string") {
+    throw new Error("color must be a string");
+  }
   const qty = Math.max(parseInt(quantity, 10) || 1, 1);
 
   const product = await Product.findById(productId);
@@ -37,14 +40,12 @@ cartService.addToCart = async (userId, productId, size, color, quantity = 1) => 
     cart = await Cart.create({ userId });
   }
 
-  let cartItem = await CartItem.findOne({ cartId: cart._id, productId, size: normalizedSize, color });
-  if (cartItem) {
-    cartItem.quantity += qty;
-    await cartItem.save();
-  } else {
-    cartItem = await CartItem.create({ cartId: cart._id, productId, size: normalizedSize, color, quantity: qty });
-  }
-  return cartItem;
+  // 조회와 생성을 한 번의 upsert로 처리해 같은 옵션의 항목이 두 개 생기지 않게 한다.
+  return CartItem.findOneAndUpdate(
+    { cartId: cart._id, productId, size: normalizedSize, color },
+    { $inc: { quantity: qty } },
+    { upsert: true, new: true }
+  );
 };
 
 cartService.getCart = async (userId) => {

@@ -9,5 +9,7 @@ const cartItemSchema = new Schema({
   quantity: { type: Number, required: true, default: 1 },
 });
 
+cartItemSchema.index({ cartId: 1, productId: 1, size: 1, color: 1 }, { unique: true });
+
 const CartItem = mongoose.model("CartItem", cartItemSchema);
 module.exports = CartItem;
